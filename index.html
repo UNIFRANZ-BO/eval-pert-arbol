@@ -437,7 +437,7 @@ table.tt{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:13px
 <div class="floaters" id="floaters"></div>
 
 <header class="top">
-  <div class="brand" id="brand"><div class="lg"><svg viewBox="0 0 24 24" fill="none" stroke="#04101c" stroke-width="2.6" stroke-linecap="round"><circle cx="5" cy="12" r="2.6"/><circle cx="19" cy="6" r="2.6"/><circle cx="19" cy="18" r="2.6"/><path d="M7.4 11 16.6 7M7.4 13l9.2 4"/></svg></div><div><span>PERT y Árbol de decisión</span><small>UNIFRANZ · Evaluación</small></div></div>
+  <div class="brand" id="brand"><div class="lg"><svg viewBox="0 0 24 24" fill="none" stroke="#04101c" stroke-width="2.6" stroke-linecap="round"><circle cx="5" cy="12" r="2.6"/><circle cx="19" cy="6" r="2.6"/><circle cx="19" cy="18" r="2.6"/><path d="M7.4 11 16.6 7M7.4 13l9.2 4"/></svg></div><div><span>PERT y Árbol de decisión</span><small>UNIFRANZ · Evaluación · Hito 5</small></div></div>
   <nav class="steps" id="steps">
     <div class="stp" data-s="sBrief" style="--c:var(--am)"><i>0</i><span>Caso</span></div>
     <div class="stp" data-s="sPert" data-m="p" style="--c:var(--cy)"><i>1</i><span>PERT</span></div>
@@ -1253,7 +1253,7 @@ const sinHtml = h => { const d = document.createElement('div'); d.innerHTML = h;
 function calculos() { const nums = numerar(S.arbol.root), c = []; each(S.arbol.root, n => { if (n.t === 'azar') c.push([nums[n.id], `VME ${nums[n.id]} = ${n.f || '…'} = ${shown(n.v)}`]); }); return c.sort((a, b) => a[0] - b[0]).map(x => x[1]); }
 function documento(ip, ia) {
   const st = S.pert, B = [];
-  B.push({t: 'titulo', a: 'Evaluación · PERT y Árbol de decisión', b: CASO.empresa + ' · ' + CASO.producto});
+  B.push({t: 'titulo', a: 'Hito 5 · PERT y Árbol de decisión', b: CASO.empresa + ' · ' + CASO.producto});
   B.push({t: 'kv', filas: [['Estudiante', S.nombre], ['Código', S.codigo], ['Caso', CASO.id], ['Inicio', fechaHora(S.t0)], ['Envío PERT', fechaHora(S.env.p)], ['Envío árbol', fechaHora(S.env.a)]]});
   B.push({t: 'h', m: 1, x: 'Misión 1 · Diagrama PERT'});
   B.push({t: 'img', im: ip, maxH: 330});
@@ -1348,8 +1348,8 @@ function crearPDF(B, logo, pie) {
 async function descargarPDF() {
   const b = $('#bPdf'), t0 = b.innerHTML; b.disabled = true; b.textContent = 'Preparando tu PDF…';
   try {
-    const logo = await logoJPEG(), ip = await jpegDe('p'), ia = await jpegDe('a'), nom = 'PERT_Arbol_' + S.codigo + '.pdf';
-    const u8 = crearPDF(documento(ip, ia), logo, {cab: 'PERT y Árbol de decisión · ' + S.nombre + ' · ' + S.codigo, pie: 'UNIFRANZ · Evaluación PERT y Árbol de decisión · ' + S.codigo + ' · Caso ' + CASO.id, titulo: 'Evaluación PERT y Árbol ' + S.codigo, autor: S.nombre});
+    const logo = await logoJPEG(), ip = await jpegDe('p'), ia = await jpegDe('a'), nom = 'Hito5_PERT_Arbol_' + S.codigo + '.pdf';
+    const u8 = crearPDF(documento(ip, ia), logo, {cab: 'PERT y Árbol de decisión · ' + S.nombre + ' · ' + S.codigo, pie: 'UNIFRANZ · Hito 5 · PERT y Árbol de decisión · ' + S.codigo + ' · Caso ' + CASO.id, titulo: 'Hito 5 PERT y Árbol ' + S.codigo, autor: S.nombre});
     const url = URL.createObjectURL(new Blob([u8], {type: 'application/pdf'})), a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
     if (/iP(hone|ad|od)/.test(navigator.userAgent)) setTimeout(() => window.open(url, '_blank'), 300);
     setTimeout(() => URL.revokeObjectURL(url), 60000); toast('PDF descargado: ' + nom);
@@ -1358,7 +1358,7 @@ async function descargarPDF() {
 }
 function imprimir() {
   const st = S.pert;
-  $('#print').innerHTML = `<h1>Evaluación · PERT y Árbol de decisión</h1><div class="meta">UNIFRANZ · <b>${esc(S.nombre)}</b> · Código ${esc(S.codigo)} · Caso ${esc(CASO.id)}: ${esc(CASO.empresa)} · ${fechaHora(Date.now())}</div>
+  $('#print').innerHTML = `<h1>Hito 5 · PERT y Árbol de decisión</h1><div class="meta">UNIFRANZ · <b>${esc(S.nombre)}</b> · Código ${esc(S.codigo)} · Caso ${esc(CASO.id)}: ${esc(CASO.empresa)} · ${fechaHora(Date.now())}</div>
    <h2>Misión 1 · Diagrama PERT</h2>${svgPapel('p')}
    <table><tr><th>Actividad</th><th>Días</th><th>ES</th><th>EF</th><th>LS</th><th>LF</th><th>Crítica</th></tr>${pertIds().map(i => { const v = st.vals[i] || {}; return `<tr><td>${i === 'INI' ? 'Inicio' : i === 'FIN' ? 'Fin' : i}</td><td>${i === 'INI' || i === 'FIN' ? 0 : ACT[i].d}</td><td>${esc(v.ES ?? '')}</td><td>${esc(v.EF ?? '')}</td><td>${esc(v.LS ?? '')}</td><td>${esc(v.LF ?? '')}</td><td>${st.crit[i] ? 'Sí' : ''}</td></tr>`; }).join('')}</table>
    <b>Ruta crítica:</b> ${esc(st.ruta)} · <b>Duración total:</b> ${esc(st.T)} días<div class="ans">${esc(sinHtml(CASO.pert.pregunta))}\n\n${esc(st.interp)}</div>
