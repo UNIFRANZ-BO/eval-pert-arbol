@@ -45,6 +45,11 @@ body.started .steps{opacity:1}
 .stp.ok i{background:var(--gr);color:#04101c}
 .who{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mute);white-space:nowrap}
 .who b{color:var(--tx)}
+.rel{font:800 12.5px var(--fm,monospace);letter-spacing:.04em;color:#bff4ff;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.45);border-radius:999px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.rel.ambar{color:#ffe7a8;background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.6)}
+.rel.rojo{color:#ffd0d8;background:rgba(244,63,94,.18);border-color:rgba(244,63,94,.7);animation:latido 1s ease-in-out infinite}
+@keyframes latido{50%{box-shadow:0 0 14px rgba(244,63,94,.7)}}
+@media (prefers-reduced-motion:reduce){.rel.rojo{animation:none}}
 .sv{font:700 11px var(--mono);color:var(--gr);opacity:0;transition:opacity .4s}
 .sv.on{opacity:1}
 main{position:relative;z-index:5}
@@ -391,6 +396,8 @@ table.tt{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:13px
  .brand small{display:none}
  .brand>div>span{display:none}
  .who .nm{display:none}
+ body.conReloj .brand,body.conReloj .sv{display:none}
+ .rel{font-size:11.5px;padding:4px 8px}
  .dossier{grid-template-columns:1fr;padding:18px}
  .logo{width:70px;height:70px}
  .vis{height:330px}
@@ -444,7 +451,7 @@ table.tt{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:13px
     <div class="stp" data-s="sArbol" data-m="a" style="--c:var(--vi)"><i>2</i><span>Árbol</span></div>
     <div class="stp" data-s="sFin" style="--c:var(--gr)"><i>✓</i><span>Final</span></div>
   </nav>
-  <div class="who" id="who" hidden><i class="sync off" id="sync" title=""></i><span class="sv" id="sv">● GUARDADO</span><span class="nm"><b id="whoN"></b> · <span id="whoC"></span></span><button class="btn gh sm" id="bSalir">Salir</button></div>
+  <div class="who" id="who" hidden><i class="sync off" id="sync" title=""></i><button class="rel" id="rel" hidden title="Horario de la evaluación"></button><span class="sv" id="sv">● GUARDADO</span><span class="nm"><b id="whoN"></b> · <span id="whoC"></span></span><button class="btn gh sm" id="bSalir">Salir</button></div>
 </header>
 
 <main>
@@ -1132,8 +1139,9 @@ function payload(m) { return {codigo: S.codigo, mision: m === 'p' ? 1 : 2, disp:
 async function enviar(m) {
   if (!S || S.env[m]) return;
   const fal = m === 'p' ? faltasPert() : faltasArbol();
-  if (fal.length) { modal(`<span class="kick" style="--c:var(--rd)">Antes de enviar</span><h3 class="h2" style="font-size:22px">Te falta completar</h3><ul>${fal.map(x => '<li>' + esc(x) + '</li>').join('')}</ul><button class="btn" data-close>Entendido</button>`); return; }
-  const ok = await confirmar(`<span class="kick" style="--c:${m === 'p' ? 'var(--cy)' : 'var(--vi)'}">${m === 'p' ? 'Misión 1 · PERT' : 'Misión 2 · Árbol de decisión'}</span><h3 class="h2" style="font-size:22px">¿Enviar ${m === 'p' ? 'tu PERT' : 'tu árbol de decisión'}?</h3>
+  if (fal.length && m === 'p') { modal(`<span class="kick" style="--c:var(--rd)">Antes de enviar</span><h3 class="h2" style="font-size:22px">Te falta completar</h3><ul>${fal.map(x => '<li>' + esc(x) + '</li>').join('')}</ul><button class="btn" data-close>Entendido</button>`); return; }
+  const ok = fal.length ? await confirmar(`<span class="kick" style="--c:var(--am)">Misión 2 · Árbol de decisión</span><h3 class="h2" style="font-size:22px">Tu árbol está incompleto</h3><ul>${fal.map(x => '<li>' + esc(x) + '</li>').join('')}</ul>
+    <p class="note" style="font-size:14.5px">Puedes seguir completándolo o enviarlo así. <b style="color:#fff">Si lo envías, se calificará tal como está y ya no podrás cambiarlo.</b></p>`, 'Enviar así', 'Seguir completando') : await confirmar(`<span class="kick" style="--c:${m === 'p' ? 'var(--cy)' : 'var(--vi)'}">${m === 'p' ? 'Misión 1 · PERT' : 'Misión 2 · Árbol de decisión'}</span><h3 class="h2" style="font-size:22px">¿Enviar ${m === 'p' ? 'tu PERT' : 'tu árbol de decisión'}?</h3>
     <p class="note" style="font-size:14.5px">Revisa bien antes de enviar: <b style="color:#fff">después ya no podrás volver ni cambiar nada</b>. ${m === 'p' ? 'Al enviarlo pasas a la misión 2, el árbol de decisión.' : 'Con esto terminas la evaluación y podrás descargar tu PDF.'}</p>`);
   if (!ok) return;
   const p = payload(m); S.env[m] = Date.now(); save(true);
@@ -1157,6 +1165,31 @@ function estados() {
   $$('.stp[data-m]').forEach(s => s.classList.toggle('ok', !!S.env[s.dataset.m]));
   syncUI();
 }
+
+/* ============================== reloj: inicio, cierre y cuenta regresiva (si CONFIG tiene fechas) ============================== */
+const fFecha = t => new Date(t).toLocaleString('es-BO', {timeZone: 'America/La_Paz', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}).replace(',', ' a las');
+const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+let avisosReloj = {};
+function plazoTxt() { const P = S && S.plazo; if (!P || (!P.desde && !P.hasta)) return '';
+  return (P.desde ? '<b style="color:#fff">Inicio:</b> ' + fFecha(P.desde) + (P.hasta ? ' · ' : '') : '') + (P.hasta ? '<b style="color:#fff">Cierre:</b> ' + fFecha(P.hasta) + (P.gracia ? ' (después tienes ' + P.gracia + ' min para enviar lo que estés haciendo)' : '') : ''); }
+function reloj() {
+  const el = $('#rel'), P = S && S.plazo;
+  const ver = !!(P && P.hasta && !S.env.a && !S.demo); document.body.classList.toggle('conReloj', ver);
+  if (!ver) { el.hidden = true; return; }
+  const now = Date.now() + (S.desfase || 0), fin = P.hasta, finG = fin + (P.gracia || 0) * 60000, falta = fin - now;
+  let txt, cls = '';
+  if (falta > 0) { txt = '⏱ ' + mmss(falta); cls = falta <= 120000 ? 'rojo' : falta <= 600000 ? 'ambar' : ''; }
+  else if (now < finG) { txt = '⚠ Envía: ' + mmss(finG - now); cls = 'rojo'; }
+  else { txt = 'Cerrado'; cls = 'rojo'; }
+  el.hidden = false; el.textContent = txt; el.className = 'rel ' + cls;
+  const que = S.env.p ? 'tu árbol' : 'tu PERT';
+  const avisa = (k, t) => { if (!avisosReloj[k]) { avisosReloj[k] = 1; toast(t, true); } };
+  if (falta <= 600000 && falta > 540000) avisa('10', 'Quedan 10 minutos para el cierre: envía ' + que + ' a tiempo.');
+  if (falta <= 120000 && falta > 60000) avisa('2', 'Quedan 2 minutos para el cierre: envía ' + que + ' ya.');
+  if (falta <= 0 && now < finG) avisa('fin', 'Llegó la hora de cierre: tienes ' + mmss(finG - now) + ' para enviar ' + que + '.');
+}
+setInterval(() => { if (S) reloj(); }, 1000);
+$('#rel').onclick = () => modal(`<span class="kick" style="--c:var(--am)">Horario de la evaluación</span><h3 class="h2" style="font-size:21px">Inicio y cierre</h3><p class="note" style="font-size:14.5px;line-height:1.7">${plazoTxt() || 'Sin horario definido.'}</p><p class="note">La hora es la del servidor (Bolivia), no la de tu celular.</p><button class="btn" data-close>Entendido</button>`);
 
 /* ============================== navegación: solo hacia adelante ============================== */
 let actual = 'sIntro', iniciados = {};
@@ -1192,13 +1225,14 @@ async function intentarEntrar() {
   }
   if (!j.ok) { err(j.codigo === 'cerrada' ? (j.mensaje || MSJ.cerrada) : MSJ[j.codigo] || 'No se pudo entrar: ' + (j.error || j.codigo || 'error desconocido')); return; }
   if (!j.caso || !j.caso.pert) { err('La hoja no envió tu caso. Avisa a tu docente.'); return; }
-  entrar({codigo, nombre: j.nombre, pila: j.pila, caso: j.caso, misiones: j.misiones || {}});
+  entrar({codigo, nombre: j.nombre, pila: j.pila, caso: j.caso, misiones: j.misiones || {}, plazo: j.plazo, ahora: j.ahora});
 }
 $('#bEntrar').onclick = intentarEntrar;
 function entrar(o) {
   usarCaso(o.caso);
   let st = cargar(o.codigo); if (st && (st.caso !== o.caso.id || !!st.demo !== !!o.demo)) st = null;
   S = st || nuevoEstado(o.codigo, o.nombre); S.caso = o.caso.id; S.casoObj = o.caso; S.nombre = o.nombre || S.nombre; S.pila = o.pila || S.pila || ''; S.demo = !!o.demo;
+  if (o.plazo) S.plazo = o.plazo; if (o.ahora) S.desfase = o.ahora - Date.now();
   if (o.misiones) [['1', 'p'], ['2', 'a']].forEach(([k, m]) => {   // lo que ya está en la hoja manda
     if (o.misiones[k]) { S.env[m] = S.env[m] || Date.now(); try { const js = JSON.parse(o.misiones[k]); if (js && js.d) { if (m === 'p') Object.assign(S.pert, js.d); else Object.assign(S.arbol, js.d); } } catch (e) {} }
     else if (!S.pend[m]) S.env[m] = 0;
@@ -1207,10 +1241,11 @@ function entrar(o) {
   $('#who').hidden = false; $('#whoN').textContent = S.nombre; $('#whoC').textContent = S.codigo; document.body.classList.add('started');
   $('#bTit').innerHTML = esc(CASO.empresa) + ' · <span class="grad" style="--c:var(--am)">' + esc(CASO.producto) + '</span>';
   $('#bHola').innerHTML = (S.pila ? 'Hola, <b style="color:#fff">' + esc(S.pila) + '</b>. ' : '') + 'Este es <b style="color:#fff">tu caso personal</b>' + (S.demo ? ' (caso de ejemplo del modo de prueba).' : '. Si el nombre de arriba no es el tuyo, pulsa «Salir» y avisa a tu docente.');
+  if (plazoTxt()) $('#bHola').innerHTML += '<br><span style="display:inline-block;margin-top:6px">⏱ ' + plazoTxt() + '</span>';
   $('#bFacts').innerHTML = CASO.facts.map(f => '<span>' + esc(f) + '</span>').join('');
   $('#bIntro').innerHTML = CASO.intro.map(p => '<p>' + p + '</p>').join('');
   $('#m1t').textContent = CASO.m1.t; $('#m1p').textContent = CASO.m1.p; $('#m2t').textContent = CASO.m2.t; $('#m2p').textContent = CASO.m2.p;
-  estados(); vaciarCola();
+  estados(); vaciarCola(); avisosReloj = {}; reloj();
   ir(S.env.a ? 'sFin' : S.env.p ? 'sArbol' : 'sBrief');
 }
 (function continuar() { let u; try { u = localStorage.getItem(PRE + 'ultimo'); } catch (e) {} const s = u && cargar(u); if (!s) return; $('#contT').innerHTML = '¿Eres <b>' + esc(s.nombre) + '</b> (' + esc(s.codigo) + ')?'; $('#cont').classList.add('on');
