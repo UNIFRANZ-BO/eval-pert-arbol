@@ -345,6 +345,10 @@ table.tt{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:13px
 .modal ul{padding-left:20px;margin:8px 0 14px;color:#ffd0d8}
 .toast{position:fixed;z-index:95;pointer-events:none;left:50%;bottom:26px;transform:translate(-50%,30px);opacity:0;padding:13px 20px;border-radius:15px;background:rgba(10,30,24,.95);border:1px solid rgba(74,222,128,.5);color:#d7ffe6;font-weight:700;box-shadow:0 20px 50px -15px rgba(0,0,0,.8);transition:.35s cubic-bezier(.2,1.3,.4,1);max-width:calc(100vw - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+.aviso{position:fixed;z-index:96;left:50%;top:70px;transform:translate(-50%,-14px);opacity:0;pointer-events:none;display:flex;gap:10px;align-items:flex-start;width:max-content;max-width:min(560px,calc(100vw - 24px));padding:11px 16px;border-radius:14px;background:rgba(40,24,70,.94);border:1px solid rgba(167,139,250,.7);color:#f1eaff;font-weight:700;font-size:14.5px;line-height:1.4;box-shadow:0 14px 40px -12px rgba(0,0,0,.85),0 0 22px -6px rgba(167,139,250,.6);backdrop-filter:blur(10px);transition:.35s cubic-bezier(.2,1.3,.4,1)}
+.aviso.on{opacity:1;transform:translate(-50%,0);pointer-events:auto;cursor:pointer}
+.aviso i{font-style:normal;font-size:17px;line-height:1.2}
+.portada{margin:0 0 16px;padding:13px 15px;border-radius:14px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.5);color:#ffeec2;font-weight:700;font-size:14.5px;line-height:1.45;white-space:pre-line}
 .toast.err{background:rgba(40,10,18,.95);border-color:rgba(251,113,133,.6);color:#ffd5dc}
 #conf{position:fixed;inset:0;z-index:99;pointer-events:none}
 .docb{position:fixed;z-index:40;left:14px;bottom:14px;--c:var(--am)}.docb .btn{width:46px;height:46px;padding:0;border-radius:50%;font-size:18px}
@@ -463,6 +467,7 @@ table.tt{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:13px
       <h1 class="h1">Planifica.<br>Decide.<br>Gana.</h1>
       <p class="lead">Una empresa real necesita dos respuestas: <b>cuánto tardará su proyecto</b> y <b>si le conviene invertir</b>. Construirás su <b style="color:var(--cy)">diagrama PERT</b> con la ruta crítica y su <b style="color:var(--vi)">árbol de decisión</b> con el VME.</p>
       <div class="glass ring form" style="--c:var(--cy)">
+        <div class="portada" id="portada" hidden></div>
         <label class="fld"><span>Tu código personal</span><input class="inp code" id="iCod" maxlength="13" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XX-0000"></label>
         <button class="btn big" id="bEntrar">Entrar con mi código <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         <p class="ierr" id="iErr"></p>
@@ -611,6 +616,7 @@ table.tt{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:13px
 <canvas id="conf"></canvas>
 <div id="print"></div>
 <div id="rast"></div>
+<div class="aviso" id="aviso" role="status" aria-live="polite"><i>📣</i><span id="avisoT"></span></div>
 
 <script>
 'use strict';
@@ -1117,6 +1123,33 @@ async function vaciarCola() {
 }
 setInterval(vaciarCola, 25000); addEventListener('online', vaciarCola);
 
+/* ============================== avisos en vivo del docente y mensaje de portada ============================== */
+// La app consulta cada 20 s (Apps Script no puede «empujar» mensajes). Cada aviso se muestra una sola vez por equipo, arriba, ~5 s.
+const avVistos = (() => { try { return JSON.parse(localStorage.getItem(PRE + 'avisos') || '[]'); } catch (e) { return []; } })(), avCola = [];
+let avMostrando = false;
+function mostrarAviso() {
+  if (avMostrando || !avCola.length) return; avMostrando = true; const a = avCola.shift(), el = $('#aviso');
+  $('#avisoT').textContent = a.x; el.classList.add('on');
+  const fin = () => { clearTimeout(el._t); el.classList.remove('on'); el.onclick = null; setTimeout(() => { avMostrando = false; mostrarAviso(); }, 450); };
+  el._t = setTimeout(fin, Math.min(9000, Math.max(5000, a.x.length * 60))); el.onclick = fin;
+}
+async function consultarAvisos() {
+  if (!API_OK || document.hidden) return; let j;
+  try { j = await jsonp({action: 'avisos'}, 12000); } catch (e) { return; }
+  if (!j || !j.ok) return;
+  const po = $('#portada'), txt = j.portada && !j.abierta ? String(j.portada) : '';
+  po.textContent = txt; po.hidden = !txt;
+  const g = S && S.grupo ? String(S.grupo).toUpperCase() : '';
+  (j.avisos || []).forEach(a => {
+    if (!a || !a.id || avVistos.includes(a.id)) return;
+    if (a.g !== 'TODOS' && a.g !== g) return;   // avisos de otro grupo (o de un grupo, antes de entrar con el código)
+    avVistos.push(a.id); avCola.push({x: String(a.x || '')});
+  });
+  try { localStorage.setItem(PRE + 'avisos', JSON.stringify(avVistos.slice(-40))); } catch (e) {}
+  mostrarAviso();
+}
+setInterval(consultarAvisos, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) consultarAvisos(); }); setTimeout(consultarAvisos, 800);
+
 /* ============================== indicios: pegar y salir de la pestaña ============================== */
 function tm() { if (!S || !S.tele) return null; const m = actual === 'sPert' && !S.env.p ? 'p' : actual === 'sArbol' && !S.env.a ? 'a' : null; return m ? S.tele[m] : null; }
 function esCampo(t) { return t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && /text|search|number|tel/.test(t.type || 'text'))); }
@@ -1225,14 +1258,14 @@ async function intentarEntrar() {
   }
   if (!j.ok) { err(j.codigo === 'cerrada' ? (j.mensaje || MSJ.cerrada) : MSJ[j.codigo] || 'No se pudo entrar: ' + (j.error || j.codigo || 'error desconocido')); return; }
   if (!j.caso || !j.caso.pert) { err('La hoja no envió tu caso. Avisa a tu docente.'); return; }
-  entrar({codigo, nombre: j.nombre, pila: j.pila, caso: j.caso, misiones: j.misiones || {}, plazo: j.plazo, ahora: j.ahora});
+  entrar({codigo, nombre: j.nombre, pila: j.pila, caso: j.caso, misiones: j.misiones || {}, plazo: j.plazo, ahora: j.ahora, grupo: j.grupo});
 }
 $('#bEntrar').onclick = intentarEntrar;
 function entrar(o) {
   usarCaso(o.caso);
   let st = cargar(o.codigo); if (st && (st.caso !== o.caso.id || !!st.demo !== !!o.demo)) st = null;
   S = st || nuevoEstado(o.codigo, o.nombre); S.caso = o.caso.id; S.casoObj = o.caso; S.nombre = o.nombre || S.nombre; S.pila = o.pila || S.pila || ''; S.demo = !!o.demo;
-  if (o.plazo) S.plazo = o.plazo; if (o.ahora) S.desfase = o.ahora - Date.now();
+  if (o.grupo !== undefined) S.grupo = o.grupo; if (o.plazo) S.plazo = o.plazo; if (o.ahora) S.desfase = o.ahora - Date.now();
   if (o.misiones) [['1', 'p'], ['2', 'a']].forEach(([k, m]) => {   // lo que ya está en la hoja manda
     if (o.misiones[k]) { S.env[m] = S.env[m] || Date.now(); try { const js = JSON.parse(o.misiones[k]); if (js && js.d) { if (m === 'p') Object.assign(S.pert, js.d); else Object.assign(S.arbol, js.d); } } catch (e) {} }
     else if (!S.pend[m]) S.env[m] = 0;
@@ -1245,7 +1278,7 @@ function entrar(o) {
   $('#bFacts').innerHTML = CASO.facts.map(f => '<span>' + esc(f) + '</span>').join('');
   $('#bIntro').innerHTML = CASO.intro.map(p => '<p>' + p + '</p>').join('');
   $('#m1t').textContent = CASO.m1.t; $('#m1p').textContent = CASO.m1.p; $('#m2t').textContent = CASO.m2.t; $('#m2p').textContent = CASO.m2.p;
-  estados(); vaciarCola(); avisosReloj = {}; reloj();
+  estados(); vaciarCola(); avisosReloj = {}; reloj(); setTimeout(consultarAvisos, 600);
   ir(S.env.a ? 'sFin' : S.env.p ? 'sArbol' : 'sBrief');
 }
 (function continuar() { let u; try { u = localStorage.getItem(PRE + 'ultimo'); } catch (e) {} const s = u && cargar(u); if (!s) return; $('#contT').innerHTML = '¿Eres <b>' + esc(s.nombre) + '</b> (' + esc(s.codigo) + ')?'; $('#cont').classList.add('on');
